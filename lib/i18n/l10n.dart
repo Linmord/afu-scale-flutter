@@ -301,7 +301,7 @@ const Map<String, String> _ja = {
   'pushSelected': '送信',
   'pushStatus': '送信状態',
   'pushUrl': '送信先 URL',
-  'pushUrlHint': 'PC 側で server_receiver.py を起動し、同じ Wi-Fi に接続してください。URL は自由に変更できます。',
+  'pushUrlHint': 'データは GitHub Gist へ送信され、公網で利用可能です。PC端スクリプトが Gist から同期的に取得します。URL は自由に変更できます。',
   'pushing': '送信中…',
   'range24h': '24時間',
   'range30d': '30日',
@@ -327,6 +327,7 @@ const Map<String, String> _ja = {
   'scanningHint': '初回登録では、体脂計を軽く踏んで画面を点灯させ、そのまま動かさずに置いてください。計りが起動してアドバタイズを始めるまで約3〜5分かかります。蓝牙MACアドレスをご存じでしたら、手動接続をお勧めします。',
   'scanningNew': '新しいデバイスを検索中…',
   'selectAll': 'すべて選択',
+  'selectAllFiltered': '現在のフィルタを全選択',
   'selectAllUnsynced': '未送信を全選択',
   'selectDate': '日付を選択',
   'selectFirst': '送信する項目を選択してください',
@@ -577,7 +578,7 @@ const Map<String, String> _zhHans = {
   'pushSelected': '推送',
   'pushStatus': '推送状态',
   'pushUrl': '推送地址',
-  'pushUrlHint': '电脑端需运行 server_receiver.py，保持同一 WiFi。地址可自由修改。',
+  'pushUrlHint': '数据将提交到 GitHub Gist（公网可用，无需同一 WiFi），PC 端脚本从 Gist 拉取同步。地址可自由修改。',
   'pushing': '推送中…',
   'range24h': '24H',
   'range30d': '30天',
@@ -603,6 +604,7 @@ const Map<String, String> _zhHans = {
   'scanningHint': '首次绑定请将体脂秤轻踩亮屏后放置不动，需要3-5分钟左右等待体脂秤唤醒发起广播，若您了解设备的蓝牙MAC地址建议直接手动连接。',
   'scanningNew': '正在搜索新设备…',
   'selectAll': '全选',
+  'selectAllFiltered': '全选当前筛选',
   'selectAllUnsynced': '全选未推送',
   'selectDate': '选择日期',
   'selectFirst': '请先勾选要推送的记录',
@@ -853,7 +855,7 @@ const Map<String, String> _zhHant = {
   'pushSelected': '推送',
   'pushStatus': '推送狀態',
   'pushUrl': '推送位址',
-  'pushUrlHint': '電腦端需執行 server_receiver.py，保持同一 WiFi。位址可自由修改。',
+  'pushUrlHint': '資料將提交至 GitHub Gist，公網可用，無需同一 WiFi，PC端腳本從 Gist 拉取同步。位址可自由修改。',
   'pushing': '推送中…',
   'range24h': '24H',
   'range30d': '30天',
@@ -879,6 +881,7 @@ const Map<String, String> _zhHant = {
   'scanningHint': '首次綁定請將體脂秤輕踩亮屏後放置不動，需要3-5分鐘左右等待體脂秤喚醒發起廣播，若您了解設備的藍牙MAC地址建議直接手動連接。',
   'scanningNew': '正在搜尋新裝置…',
   'selectAll': '全選',
+  'selectAllFiltered': '全選目前篩選',
   'selectAllUnsynced': '全選未推送',
   'selectDate': '選擇日期',
   'selectFirst': '請先勾選要推送的記錄',
@@ -1129,7 +1132,7 @@ const Map<String, String> _de = {
   'pushSelected': 'Senden',
   'pushStatus': 'Sendestatus',
   'pushUrl': 'Ziel-URL',
-  'pushUrlHint': 'Am PC server_receiver.py starten und im selben WLAN sein. Die URL ist frei änderbar.',
+  'pushUrlHint': 'Daten werden an einen GitHub Gist gesendet, über das öffentliche Netz nutzbar. Ein PC-Skript zieht sie von Gist ab. URL frei änderbar.',
   'pushing': 'Sende…',
   'range24h': '24H',
   'range30d': '30 Tage',
@@ -1155,6 +1158,7 @@ const Map<String, String> _de = {
   'scanningHint': 'Bei der ersten Kopplung die Waage kurz antippen, bis das Display angeht, dann ruhig liegen lassen. Es dauert ca. 3–5 Minuten, bis sie aufwacht und sendet. Wenn Sie die Bluetooth-MAC-Adresse kennen, empfiehlt sich die manuelle Verbindung.',
   'scanningNew': 'Suche nach neuen Geräten…',
   'selectAll': 'Alle wählen',
+  'selectAllFiltered': 'Alle im aktuellen Filter wählen',
   'selectAllUnsynced': 'Alle ungesendeten',
   'selectDate': 'Datum wählen',
   'selectFirst': 'Bitte Einträge zum Senden auswählen',
@@ -1405,7 +1409,7 @@ const Map<String, String> _en = {
   'pushSelected': 'Push',
   'pushStatus': 'Push status',
   'pushUrl': 'Push URL',
-  'pushUrlHint': 'Run server_receiver.py on your PC and stay on the same Wi-Fi. The URL is editable.',
+  'pushUrlHint': 'Data is pushed to a GitHub Gist, reachable from the public internet. A PC script pulls and marks synced. URL is editable.',
   'pushing': 'Pushing…',
   'range24h': '24H',
   'range30d': '30 days',
@@ -1431,6 +1435,7 @@ const Map<String, String> _en = {
   'scanningHint': 'For first-time pairing, lightly tap the scale to light the screen and leave it still. It takes about 3-5 minutes to wake and start advertising. If you know the Bluetooth MAC address, manual connection is recommended.',
   'scanningNew': 'Searching for new devices…',
   'selectAll': 'Select all',
+  'selectAllFiltered': 'Select all in filter',
   'selectAllUnsynced': 'Select all unsent',
   'selectDate': 'Select date',
   'selectFirst': 'Select records to push first',
@@ -1754,6 +1759,7 @@ class S {
   String get scanningHint => _strings['scanningHint']!;
   String get scanningNew => _strings['scanningNew']!;
   String get selectAll => _strings['selectAll']!;
+  String get selectAllFiltered => _strings['selectAllFiltered']!;
   String get selectAllUnsynced => _strings['selectAllUnsynced']!;
   String get selectDate => _strings['selectDate']!;
   String get selectFirst => _strings['selectFirst']!;

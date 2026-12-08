@@ -52,3 +52,11 @@ app.*.map.json
 
 # APK artifacts
 *.apk
+
+# 公网云同步的本地数据与日志（真实体重数据，不进仓库）
+/data/
+/logs/
+/state/
+sync_state.json
+last_pull.json
+conflicts.jsonl

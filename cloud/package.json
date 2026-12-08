@@ -1,0 +1,10 @@
+{
+  "name": "afu-scale-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AFU 体脂秤公网同步：EdgeOne Makers Edge Functions + KV",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/local-harness.mjs"
+  }
+}

@@ -205,7 +205,7 @@ class _DataPageState extends State<DataPage> with SingleTickerProviderStateMixin
                       });
                     },
                     child: Text(
-                      _sel.isNotEmpty && _sel.length == filtered.length ? s.unselectAll : s.selectAllUnsynced,
+                      _sel.isNotEmpty && _sel.length == filtered.length ? s.unselectAll : s.selectAllFiltered,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,

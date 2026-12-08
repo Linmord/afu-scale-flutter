@@ -1,0 +1,3 @@
+{
+  "syncUrl": "https://api.github.com/gists/GIST_ID?access_token=YOUR_GITHUB_PAT"
+}

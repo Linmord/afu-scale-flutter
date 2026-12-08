@@ -1,5 +1,3 @@
-// 局域网同步客户端 —— 从 RN src/sync/sync.ts 移植，契约保持。
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -7,156 +5,170 @@ import 'package:http/http.dart' as http;
 import '../core/models.dart';
 import '../data/debug_log.dart';
 
-/// 同步请求超时：8 秒。
-const int syncTimeoutMs = 8000;
+/// GitHub Gist 推送地址形态：https://api.github.com/gists/{gist_id}?access_token={PAT}
+/// （App 发不出自定义请求头，PAT 拼在 URL query 里；无 /records 结尾）
+bool _isGistUrl(String url) => url.contains('api.github.com/gists/');
 
-/// 由主 App 注入的存储抽象。
-/// 避免 sync 层直接依赖具体存储实现造成循环依赖。
-abstract class SyncStore {
-  Future<List<MeasurementRecord>> getRecords();
-  Future<void> saveRecords(List<MeasurementRecord> records);
-}
+/// Gist 文档文件名：整存整取的 JSON 文档 {records:[...]}
+const _kGistFileName = 'records.json';
 
-/// POST 记录到电脑。返回服务端确认接收的数量。
-Future<int> pushRecords(List<MeasurementRecord> records, String url) async {
-  final t0 = DateTime.now();
-  if (url.isEmpty) {
-    DebugLog.instance.log('[同步] 失败：未配置地址', level: 'error');
-    return 0;
-  }
-  if (records.isEmpty) {
-    DebugLog.instance.log('[同步] 失败：没有选中记录', level: 'error');
-    return 0;
-  }
-  final body =
-      jsonEncode({'records': records.map((r) => r.toJson()).toList()});
-  DebugLog.instance.log(
-      '[同步] POST $url 共 ${records.length} 条, ${(body.length / 1024).toStringAsFixed(1)}KB');
+/// 记录列表 → Gist 文档内容字符串
+String _gistDocContent(List<MeasurementRecord> records) =>
+    jsonEncode({'records': records.map((r) => r.toJson()).toList()});
+
+/// Gist 文档内容字符串 → 记录列表（坏内容返回空列表，不抛）
+void _logWarn(String message) => DebugLog.instance.log(message, level: 'warn');
+List<MeasurementRecord> _parseGistDoc(String content) {
   try {
-    final resp = await http
-        .post(Uri.parse(url),
-            headers: {'Content-Type': 'application/json'}, body: body)
-        .timeout(const Duration(milliseconds: syncTimeoutMs));
-    final ms = DateTime.now().difference(t0).inMilliseconds;
-    DebugLog.instance.log('[同步] HTTP ${resp.statusCode} (${ms}ms)');
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      DebugLog.instance
-          .log('[同步] 失败：HTTP ${resp.statusCode}', level: 'error');
-      return 0;
-    }
-    final data = _tryDecodeObject(resp.body);
-    final sent = (data?['received'] as num?)?.toInt() ?? records.length;
-    DebugLog.instance.log('[同步] 成功，服务端接收 $sent 条');
-    return sent;
-  } catch (e) {
-    final ms = DateTime.now().difference(t0).inMilliseconds;
-    final msg = _errText(e);
-    DebugLog.instance.log('[同步] 异常 (${ms}ms): $msg', level: 'error');
-    return 0;
-  }
-}
-
-/// 测试连通性（GET /ping）。
-Future<Map<String, dynamic>> testConnection(String url) async {
-  if (url.isEmpty) {
-    DebugLog.instance.log('[连通] 失败：未配置地址', level: 'error');
-    return {'ok': false, 'ms': 0, 'detail': '未配置推送地址'};
-  }
-  final pingUrl = url.replaceAll(RegExp(r'/records$'), '/ping');
-  final t0 = DateTime.now();
-  DebugLog.instance.log('[连通] GET $pingUrl');
-  try {
-    final resp = await http
-        .get(Uri.parse(pingUrl))
-        .timeout(const Duration(milliseconds: syncTimeoutMs));
-    final ms = DateTime.now().difference(t0).inMilliseconds;
-    DebugLog.instance.log('[连通] HTTP ${resp.statusCode} (${ms}ms)');
-    if (resp.statusCode >= 200 && resp.statusCode < 300) {
-      return {'ok': true, 'ms': ms, 'detail': 'HTTP ${resp.statusCode}'};
-    }
-    return {
-      'ok': false,
-      'ms': ms,
-      'detail': 'HTTP ${resp.statusCode}（服务在但返回异常）',
-    };
-  } catch (e) {
-    final ms = DateTime.now().difference(t0).inMilliseconds;
-    final msg = _errText(e);
-    DebugLog.instance.log('[连通] 异常 (${ms}ms): $msg', level: 'error');
-    if (msg.contains('超时')) {
-      return {
-        'ok': false,
-        'ms': ms,
-        'detail': '请求超时：手机没连到这个 IP，或电脑服务未监听（${ms}ms）',
-      };
-    }
-    if (msg.contains('Network request failed') ||
-        msg.contains('Failed to fetch') ||
-        msg.contains('Unable to resolve') ||
-        msg.contains('SocketException')) {
-      return {
-        'ok': false,
-        'ms': ms,
-        'detail': '网络层拒绝：检查手机与电脑是否同一 WiFi、防火墙是否放行',
-      };
-    }
-    return {'ok': false, 'ms': ms, 'detail': msg};
-  }
-}
-
-/// 从电脑端拉取远端已有记录。
-Future<List<MeasurementRecord>> fetchRemote(String url) async {
-  final t0 = DateTime.now();
-  if (url.isEmpty) {
-    DebugLog.instance.log('[拉取] 失败：未配置地址', level: 'error');
-    return <MeasurementRecord>[];
-  }
-  DebugLog.instance.log('[拉取] GET $url');
-  try {
-    final resp = await http
-        .get(Uri.parse(url))
-        .timeout(const Duration(milliseconds: syncTimeoutMs));
-    final ms = DateTime.now().difference(t0).inMilliseconds;
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      DebugLog.instance.log('[拉取] HTTP ${resp.statusCode}', level: 'error');
-      return <MeasurementRecord>[];
-    }
-    final data = _tryDecodeObject(resp.body);
-    final raw = data?['records'];
-    final records = <MeasurementRecord>[];
-    if (raw is List) {
-      for (final item in raw) {
-        if (item is Map) {
-          try {
-            records.add(
-                MeasurementRecord.fromJson(Map<String, dynamic>.from(item)));
-          } catch (_) {
-            // 单条解析失败跳过，不影响整体。
-          }
-        }
+    final decoded = jsonDecode(content);
+    if (decoded is Map<String, dynamic>) {
+      final list = decoded['records'];
+      if (list is List) {
+        return list
+            .whereType<Map<String, dynamic>>()
+            .map(MeasurementRecord.fromJson)
+            .whereType<MeasurementRecord>()
+            .toList();
       }
     }
-    DebugLog.instance.log('[拉取] 成功 ${records.length} 条 (${ms}ms)');
-    return records;
   } catch (e) {
-    final ms = DateTime.now().difference(t0).inMilliseconds;
-    final msg = _errText(e);
-    DebugLog.instance.log('[拉取] 异常 (${ms}ms): $msg', level: 'error');
-    return <MeasurementRecord>[];
+    _logWarn('Gist doc parse failed: $e');
+  }
+  return const [];
+}
+
+/// 推送记录：Gist 模式读-合并-写（按 id 合并、整存整取）；
+/// 其余模式 POST {records:[...]}（EdgeOne 等契约一致的服务端）。
+/// 返回服务端已接受或已持有的条数；失败返回 0。
+Future<int> pushRecords(List<MeasurementRecord> records, String url) async {
+  if (records.isEmpty) return 0;
+  if (_isGistUrl(url)) return _pushToGist(records, url);
+  try {
+    final response = await http
+        .post(
+          Uri.parse(url),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'records': records.map((r) => r.toJson()).toList()}),
+        );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      _logWarn('Sync POST failed ${response.statusCode}: ${response.body}');
+      return 0;
+    }
+    final data = _tryDecodeObject(response.body);
+    return (data?['received'] as num?)?.toInt() ?? records.length;
+  } catch (e) {
+    _logWarn('Sync POST error: $e');
+    return 0;
+  }
+}
+
+/// Gist 推送：GET 现有文档 → 按 id 合并（已持有的保留，新记录追加）→ PATCH 写回。
+/// received 按契约 = 本批记录全部已接受或已持有的条数。
+Future<int> _pushToGist(List<MeasurementRecord> records, String url) async {
+  try {
+    // 1) 读现有文档（首次推送时文件可能不存在，视为空）
+    List<MeasurementRecord> existing = const [];
+    final getResp = await http.get(Uri.parse(url));
+    if (getResp.statusCode >= 200 && getResp.statusCode < 300) {
+      final gist = _tryDecodeObject(getResp.body);
+      final file = gist?['files']?[_kGistFileName];
+      if (file is Map<String, dynamic> && file['content'] is String) {
+        existing = _parseGistDoc(file['content'] as String);
+      }
+    } else {
+      _logWarn('Gist GET failed ${getResp.statusCode}: ${getResp.body}');
+      return 0;
+    }
+    // 2) 按 id 合并
+    final byId = <String, MeasurementRecord>{for (final r in existing) r.id: r};
+    for (final r in records) {
+      byId.putIfAbsent(r.id, () => r);
+    }
+    // 3) 整存整取写回
+    final merged = byId.values.toList();
+    final patchResp = await http
+        .patch(
+          Uri.parse(url),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'files': {_kGistFileName: {'content': _gistDocContent(merged)}}}),
+        );
+    if (patchResp.statusCode < 200 || patchResp.statusCode >= 300) {
+      _logWarn('Gist PATCH failed ${patchResp.statusCode}: ${patchResp.body}');
+      return 0;
+    }
+    return records.length;
+  } catch (e) {
+    _logWarn('Gist PATCH error: $e');
+    return 0;
+  }
+}
+
+/// 测试连接：GET 探活，返回 {ok, ms} 或 {ok:false, error}。
+/// Gist 模式直接 GET gist URL（access_token 在 query 里，不能剥 query）；
+/// 其余模式剥掉 query 后把 /records 结尾换成 /ping。
+Future<Map<String, dynamic>> testConnection(String url) async {
+  try {
+    final sw = Stopwatch()..start();
+    final pingUrl = _isGistUrl(url)
+        ? url // Gist GET 本身即探活，access_token 在 query 里不能剥
+        : (() {
+            final base = Uri.parse(url).replace(query: '', fragment: '');
+            final path = RegExp(r'/records$').hasMatch(base.path)
+                ? base.path.replaceAll(RegExp(r'/records$'), '/ping')
+                : base.path;
+            return base.replace(path: path).toString();
+          })();
+    final response = await http.get(Uri.parse(pingUrl));
+    final ms = sw.elapsedMilliseconds;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return {'ok': true, 'ms': ms};
+    }
+    return {'ok': false, 'ms': ms, 'error': 'HTTP ${response.statusCode}: ${response.body}'};
+  } catch (e) {
+    return {'ok': false, 'error': '$e'};
+  }
+}
+
+/// 从远端拉取记录列表（App 设置页「拉取」用）。Gist 模式解析 files.records.json.content。
+Future<List<MeasurementRecord>> fetchRemote(String url) async {
+  if (_isGistUrl(url)) return _fetchFromGist(url);
+  try {
+    final response = await http.get(Uri.parse(url));
+    if (response.statusCode < 200 || response.statusCode >= 300) return const [];
+    final data = _tryDecodeObject(response.body);
+    final list = data?['records'];
+    if (list is List) {
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map(MeasurementRecord.fromJson)
+          .whereType<MeasurementRecord>()
+          .toList();
+    }
+    return const [];
+  } catch (_) {
+    return const [];
+  }
+}
+
+Future<List<MeasurementRecord>> _fetchFromGist(String url) async {
+  try {
+    final response = await http.get(Uri.parse(url));
+    if (response.statusCode < 200 || response.statusCode >= 300) return const [];
+    final gist = _tryDecodeObject(response.body);
+    final file = gist?['files']?[_kGistFileName];
+    if (file is Map<String, dynamic> && file['content'] is String) {
+      return _parseGistDoc(file['content'] as String);
+    }
+    return const [];
+  } catch (_) {
+    return const [];
   }
 }
 
 Map<String, dynamic>? _tryDecodeObject(String body) {
   try {
-    final data = jsonDecode(body);
-    if (data is Map) return Map<String, dynamic>.from(data);
+    final decoded = jsonDecode(body);
+    if (decoded is Map<String, dynamic>) return decoded;
   } catch (_) {}
   return null;
-}
-
-String _errText(Object e) {
-  if (e is TimeoutException) {
-    return '请求超时（$syncTimeoutMs ms 未响应）';
-  }
-  return e.toString();
 }

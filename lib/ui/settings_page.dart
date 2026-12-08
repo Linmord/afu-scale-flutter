@@ -436,7 +436,8 @@ class _SettingsPageState extends State<SettingsPage> {
           keyboardType: TextInputType.url,
           autofocus: true,
           style: TextStyle(color: th.AppColors.text, fontFamily: 'monospace', fontSize: 13),
-          decoration: const InputDecoration(hintText: 'http://192.168.1.100:8765/records'),
+          decoration: const InputDecoration(
+              hintText: 'https://api.github.com/gists/78c0b0bdd5937e40625ecf6358886cd9?access_token=YOUR_GITHUB_PAT'),
         ),
       ],
     );

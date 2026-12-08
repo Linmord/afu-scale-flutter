@@ -24,8 +24,11 @@ class StoreKeys {
   static const devices = 'afu_devices';
   static const syncUrl = 'afu_sync_url';
 
-  /// 默认同步地址。
-  static const defaultSyncUrl = 'http://192.168.1.100:8765/records';
+  /// 默认同步地址（公网 GitHub Gist；token 只能拼在 URL 里，App 发不出自定义头）。
+  /// Gist ID 已预置，首次使用在设置页把 YOUR_GITHUB_PAT 换成自己的 PAT 即可。
+  /// 局域网直连仍可手动填 http://<电脑IP>:8765/records。
+  static const defaultSyncUrl =
+      'https://api.github.com/gists/78c0b0bdd5937e40625ecf6358886cd9?access_token=YOUR_GITHUB_PAT';
 }
 
 /// 目标体重 JSON 结构：{ weightKg: double, enabled: bool }
