@@ -11,7 +11,8 @@ sync_state.json。同一 WiFi 不再是前提。
   python gist_pull.py --url "https://api.github.com/gists/GIST_ID?access_token=YOUR_GITHUB_PAT"
   python gist_pull.py --url "..." --out data/scale_records.jsonl --state state/sync_state.json --window-days 30
 
-Gist URL 里的 access_token 是细粒度 PAT（只读+写该一个 Gist）。
+Gist URL 里的 access_token 是 GitHub 经典 PAT（须勾选 gist 权限，否则写操作 404）。
+GitHub 已弃用 query 里的 access_token，本脚本自动剥掉 query、改用 Authorization 头。
 EdgeOne 旧脚本 cloud_pull.py 保留作回退。
 """
 from __future__ import annotations
@@ -49,8 +50,13 @@ def _headers(url: str) -> Dict[str, str]:
     return h
 
 
+def _clean_url(url: str) -> str:
+    """GitHub 已弃用 query 里的 access_token（会 400），请求前剥掉 query。"""
+    return url.split('?', 1)[0] if 'access_token=' in url else url
+
+
 def http_get_json(url: str, timeout: int = 15) -> Optional[Dict[str, Any]]:
-    req = urllib.request.Request(url, headers=_headers(url))
+    req = urllib.request.Request(_clean_url(url), headers=_headers(url))
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode('utf-8'))

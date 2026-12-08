@@ -6,7 +6,18 @@ import '../core/models.dart';
 import '../data/debug_log.dart';
 
 /// GitHub Gist 推送地址形态：https://api.github.com/gists/{gist_id}?access_token={PAT}
-/// （App 发不出自定义请求头，PAT 拼在 URL query 里；无 /records 结尾）
+/// GitHub 已弃用 query 里的 access_token（会 400），这里拆出来改成
+/// Authorization 头再请求；返回 (去掉 token 的 URL, 请求头)。
+({String url, Map<String, String> headers}) _gistRequest(String url) {
+  final uri = Uri.parse(url);
+  final token = uri.queryParameters['access_token'];
+  final headers = <String, String>{'User-Agent': 'afu-scale'};
+  if (token != null && token.isNotEmpty) {
+    headers['Authorization'] = 'token $token';
+  }
+  return (url: uri.replace(query: '').toString(), headers: headers);
+}
+
 bool _isGistUrl(String url) => url.contains('api.github.com/gists/');
 
 /// Gist 文档文件名：整存整取的 JSON 文档 {records:[...]}
@@ -68,7 +79,8 @@ Future<int> _pushToGist(List<MeasurementRecord> records, String url) async {
   try {
     // 1) 读现有文档（首次推送时文件可能不存在，视为空）
     List<MeasurementRecord> existing = const [];
-    final getResp = await http.get(Uri.parse(url));
+    final req = _gistRequest(url);
+    final getResp = await http.get(Uri.parse(req.url), headers: req.headers);
     if (getResp.statusCode >= 200 && getResp.statusCode < 300) {
       final gist = _tryDecodeObject(getResp.body);
       final file = gist?['files']?[_kGistFileName];
@@ -88,8 +100,8 @@ Future<int> _pushToGist(List<MeasurementRecord> records, String url) async {
     final merged = byId.values.toList();
     final patchResp = await http
         .patch(
-          Uri.parse(url),
-          headers: {'Content-Type': 'application/json'},
+          Uri.parse(req.url),
+          headers: {...req.headers, 'Content-Type': 'application/json'},
           body: jsonEncode({'files': {_kGistFileName: {'content': _gistDocContent(merged)}}}),
         );
     if (patchResp.statusCode < 200 || patchResp.statusCode >= 300) {
@@ -118,7 +130,7 @@ Future<Map<String, dynamic>> testConnection(String url) async {
                 : base.path;
             return base.replace(path: path).toString();
           })();
-    final response = await http.get(Uri.parse(pingUrl));
+    final response = await http.get(Uri.parse(pingUrl), headers: _gistRequest(url).headers);
     final ms = sw.elapsedMilliseconds;
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return {'ok': true, 'ms': ms};
@@ -151,8 +163,9 @@ Future<List<MeasurementRecord>> fetchRemote(String url) async {
 }
 
 Future<List<MeasurementRecord>> _fetchFromGist(String url) async {
+  final req = _gistRequest(url);
   try {
-    final response = await http.get(Uri.parse(url));
+    final response = await http.get(Uri.parse(req.url), headers: req.headers);
     if (response.statusCode < 200 || response.statusCode >= 300) return const [];
     final gist = _tryDecodeObject(response.body);
     final file = gist?['files']?[_kGistFileName];
