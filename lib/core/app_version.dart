@@ -2,4 +2,4 @@
 ///
 /// 没有引入 package_info_plus（避免额外依赖与网络拉取），
 /// 因此这里是唯一来源：改 pubspec 时同步改这一行。
-const String kAppVersion = '0.3.2';
+const String kAppVersion = '0.3.4';
